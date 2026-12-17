@@ -55,6 +55,7 @@ def render_static(text, key, meta):
         "phone": CFG["phone"], "phone_tel": tel(CFG["phone"]), "email": CFG["email"],
         "form_email": CFG["form_email"], "address": CFG["address"], "city": CFG["city"],
         "linkedin": CFG["linkedin"], "facebook": CFG["facebook"], "maps": maps_url(CFG["address"]),
+        "send_url": "send.php",
         "office_city": CFG["office_city"], "street": CFG["street"], "locality": CFG["locality"],
         "region": CFG["region"], "zip": CFG["zip"],
         "year": YEAR, "page": key, "body_class": "",
@@ -72,6 +73,16 @@ def render_static(text, key, meta):
     text = re.sub(r"\{\{asset:([^}]+)\}\}", lambda m: "assets/" + m.group(1), text)
     text = re.sub(r"\{\{(\w+)\}\}", lambda m: vals[m.group(1)], text)
     return text
+
+def copy_php(dest, thanks_url):
+    """Form handler + PHPMailer, with this site's addresses filled in."""
+    domain = re.sub(r"^https?://(www\.)?", "", CFG["site_url"]).strip("/")
+    src = (ROOT / "php" / "send.php").read_text()
+    src = (src.replace("__FORM_EMAIL__", CFG["form_email"]).replace("__FROM_EMAIL__", "no-reply@" + domain)
+              .replace("__THANKS_URL__", thanks_url))
+    (dest / "send.php").write_text(src)
+    shutil.copy(ROOT / "php" / "send-config.sample.php", dest / "send-config.sample.php")
+    shutil.copytree(ROOT / "php" / "lib", dest / "lib", dirs_exist_ok=True)
 
 def build_static():
     out = DIST / "static"
@@ -91,6 +102,7 @@ def build_static():
     page404 = render_static(head + body + foot, "404", meta)
     page404 = page404.replace('<meta charset="utf-8">', '<meta charset="utf-8">\n<base href="/">', 1)
     (out / "404.html").write_text(page404)
+    copy_php(out, static_url("thank-you", True))
     (out / "robots.txt").write_text(f"User-agent: *\nAllow: /\nSitemap: {CFG['site_url'].rstrip('/')}/sitemap.xml\n")
     sm = "".join(f"  <url><loc>{u}</loc></url>\n" for u in urls)
     (out / "sitemap.xml").write_text(f'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n{sm}</urlset>\n')
@@ -113,6 +125,7 @@ def render_wp(text):
         "linkedin": php("esc_url(slt_opt('linkedin'))"), "facebook": php("esc_url(slt_opt('facebook'))"),
         "maps": php("esc_url(slt_maps())"), "year": php("esc_html(date('Y'))"),
         "office_city": php("esc_html(slt_opt('office_city'))"),
+        "send_url": php("esc_url(get_template_directory_uri() . '/send.php')"),
         "street": CFG["street"], "locality": CFG["locality"], "region": CFG["region"], "zip": CFG["zip"],
         "page": php("esc_attr(slt_meta('page'))"), "body_class": "<?php body_class(); ?>",
         "head": '<meta name="description" content="' + php("esc_attr(slt_meta('description'))") + '">\n<?php if (slt_meta(\'noindex\')) echo \'<meta name="robots" content="noindex">\'; ?>',
@@ -147,6 +160,7 @@ def build_wp():
     (theme / "404.php").write_text("<?php slt_set_meta(array('page'=>'404','title'=>'Page not found | Save Life Talent','description'=>'Page not found.','noindex'=>true)); status_header(404); get_header(); ?>\n"
         "<section class=\"page-hero\" style=\"padding:110px 0 120px\"><div class=\"wrap\"><h1>This page has moved or no longer exists.</h1><p class=\"lede\">Try the job search, or head back to the homepage.</p>"
         "<div class=\"btn-row\" style=\"margin-top:28px\"><a class=\"btn btn-primary\" href=\"<?php echo esc_url(home_url('/')); ?>\">Back to home</a><a class=\"btn btn-ghost\" href=\"<?php echo esc_url(slt_link('jobs')); ?>\">Search jobs</a></div></div></section>\n<?php get_footer();\n")
+    copy_php(theme, CFG["site_url"].rstrip("/") + "/thank-you/")
     shutil.copy(ROOT / "wp" / "functions.php", theme / "functions.php")
     shutil.copy(ROOT / "wp" / "style.css", theme / "style.css")
     if (ROOT / "wp" / "screenshot.png").exists(): shutil.copy(ROOT / "wp" / "screenshot.png", theme / "screenshot.png")

@@ -1,3 +1,7 @@
 _source/dist/
 .DS_Store
 __pycache__/
+# Created on the web server by send.php — never commit these
+send-config.php
+slt-data.php
+submissions-*/

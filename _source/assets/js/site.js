@@ -126,6 +126,86 @@
     });
   }
 
+  /* ---- Contact forms: human check, send without leaving the page ---- */
+  var sendForms = $$('form.js-send');
+  if (sendForms.length) {
+    var mode = 'server', token = null;
+    var sentBox = $('#sent');
+    function getToken() {
+      return fetch(sendForms[0].getAttribute('action') + '?token=1', { headers: { 'X-Requested-With': 'fetch' }, cache: 'no-store' })
+        .then(function (r) { return r.ok ? r.json() : Promise.reject(r.status); })
+        .then(function (j) { if (!j || !j.s) throw 0; token = j; mode = 'server'; })
+        .catch(function () { mode = 'relay'; token = null; }); // no PHP here (e.g. GitHub Pages)
+    }
+    var ready = getToken();
+    function msg(form, text) { var m = $('.form-msg', form); m.textContent = text || ''; m.hidden = !text; }
+    function setBtn(form, sending) {
+      var b = $('button[type=submit]', form), box = $('input[name=human]', form);
+      if (!b.getAttribute('data-label')) b.setAttribute('data-label', b.textContent);
+      b.textContent = sending ? 'Sending…' : b.getAttribute('data-label');
+      b.disabled = sending || !box.checked;
+      form.classList.toggle('is-sending', sending);
+    }
+    sendForms.forEach(function (form) {
+      var box = $('input[name=human]', form);
+      box.addEventListener('change', function () { msg(form, ''); setBtn(form, false); });
+      form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        msg(form, '');
+        if (!box.checked) { msg(form, 'Please tick “I’m not a robot” first.'); return; }
+        if (!form.checkValidity()) { form.reportValidity(); return; }
+        var file = form.querySelector('input[type=file]');
+        if (file && file.files[0] && file.files[0].size > 10 * 1048576) { msg(form, 'The resume is too large. Please keep it under 10 MB.'); return; }
+        setBtn(form, true);
+        ready.then(function () {
+          var fd = new FormData(form), url, headers = { 'X-Requested-With': 'fetch', 'Accept': 'application/json' };
+          if (mode === 'server') {
+            fd.set('t', token.t); fd.set('s', token.s); url = form.getAttribute('action');
+          } else {
+            url = 'https://formsubmit.co/ajax/' + SLT.formEmail;
+            ['t', 's', 'human', 'form_type'].forEach(function (k) { fd.delete(k); });
+            fd.set('_subject', form.getAttribute('data-kind') === 'facility' ? 'New staffing request' : 'New clinician application');
+            fd.set('_captcha', 'false');
+          }
+          var ctrl = window.AbortController ? new AbortController() : null;
+          var timer = setTimeout(function () { if (ctrl) ctrl.abort(); }, 45000);
+          return fetch(url, { method: 'POST', body: fd, headers: headers, signal: ctrl ? ctrl.signal : undefined })
+            .then(function (r) { return r.json().catch(function () { return { ok: false }; }); })
+            .then(function (j) {
+              clearTimeout(timer);
+              var ok = j && (j.ok === true || j.success === 'true' || j.success === true);
+              if (!ok) throw new Error((j && (j.error || j.message)) || '');
+              done(form);
+            });
+        }).catch(function (err) {
+          setBtn(form, false);
+          var t = err && err.message && err.message.length < 160 ? err.message : '';
+          msg(form, (t || 'We couldn’t send that.') + ' If it keeps happening, call ' + SLT.phone + ' or email ' + SLT.email + '.');
+        });
+      });
+    });
+    function done(form) {
+      var kind = form.getAttribute('data-kind');
+      var first = ((form.full_name || form.your_name || {}).value || '').trim().split(' ')[0];
+      $('.sent-title', sentBox).textContent = 'Thank you' + (first ? ', ' + first : '') + '. We’ve got it.';
+      $('.sent-text', sentBox).textContent = kind === 'facility'
+        ? 'Your staffing request is with our team. We’ll confirm availability shortly. For an urgent shift, call ' + SLT.phone + '.'
+        : 'Your application is with our recruiters. A specialty recruiter will contact you within one business day.';
+      form.reset();
+      setBtn(form, false);
+      $('#p-facility').hidden = true; $('#p-clinician').hidden = true;
+      $$('.tabs').forEach(function (t) { t.hidden = true; });
+      sentBox.hidden = false; sentBox.setAttribute('data-kind', kind);
+      sentBox.focus(); sentBox.scrollIntoView({ block: 'center', behavior: reduce ? 'auto' : 'smooth' });
+      ready = getToken(); // fresh token for another submission
+    }
+    $('#sent-again').addEventListener('click', function () {
+      sentBox.hidden = true;
+      $$('.tabs').forEach(function (t) { t.hidden = false; });
+      show(sentBox.getAttribute('data-kind') === 'facility' ? 'facility' : 'clinician');
+    });
+  }
+
   /* ---- Assistant (automated FAQ helper) ---- */
   var fab = $('.assist-fab'), panel = $('.assist');
   if (fab && panel) {
