@@ -14,10 +14,11 @@ add_action('after_setup_theme', function () {
 });
 
 add_action('wp_enqueue_scripts', function () {
-    $v = wp_get_theme()->get('Version');
     $uri = get_template_directory_uri();
-    wp_enqueue_style('slt-site', $uri . '/assets/css/site.css', array(), $v);
-    wp_enqueue_script('slt-site', $uri . '/assets/js/site.js', array(), $v, true);
+    $dir = get_template_directory();
+    // Version = file timestamp, so browsers always fetch the latest styles after an update.
+    wp_enqueue_style('slt-site', $uri . '/assets/css/site.css', array(), filemtime($dir . '/assets/css/site.css'));
+    wp_enqueue_script('slt-site', $uri . '/assets/js/site.js', array(), filemtime($dir . '/assets/js/site.js'), true);
 });
 
 add_action('wp_head', function () {
@@ -55,6 +56,7 @@ add_action('customize_register', function ($wp) {
         'email' => 'Public email',
         'form_email' => 'Form submissions go to (email)',
         'address' => 'Office address',
+        'office_city' => 'Office city (top bar)',
         'city' => 'Default job location (City, ST)',
         'linkedin' => 'LinkedIn page URL',
         'facebook' => 'Facebook page URL',
