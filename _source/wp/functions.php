@@ -22,6 +22,7 @@ add_action('wp_enqueue_scripts', function () {
 
 add_action('wp_head', function () {
     echo '<link rel="icon" href="' . esc_url(get_template_directory_uri() . '/assets/img/favicon.svg') . '" type="image/svg+xml">' . "\n";
+    echo '<link rel="apple-touch-icon" href="' . esc_url(get_template_directory_uri() . '/assets/img/apple-touch-icon.png') . '">' . "\n";
 }, 2);
 
 /* ---------- Per-page meta (title + description) ---------- */
@@ -55,14 +56,20 @@ add_action('customize_register', function ($wp) {
         'form_email' => 'Form submissions go to (email)',
         'address' => 'Office address',
         'city' => 'Default job location (City, ST)',
-        'hours' => 'Office hours',
+        'linkedin' => 'LinkedIn page URL',
+        'facebook' => 'Facebook page URL',
     );
     $d = slt_defaults();
     foreach ($fields as $k => $label) {
-        $wp->add_setting('slt_' . $k, array('default' => $d[$k], 'sanitize_callback' => 'sanitize_text_field'));
+        $san = in_array($k, array('linkedin', 'facebook'), true) ? 'esc_url_raw' : 'sanitize_text_field';
+        $wp->add_setting('slt_' . $k, array('default' => $d[$k], 'sanitize_callback' => $san));
         $wp->add_control('slt_' . $k, array('label' => $label, 'section' => 'slt_contact', 'type' => 'text'));
     }
 });
+
+function slt_maps() {
+    return 'https://www.google.com/maps/search/?api=1&query=' . rawurlencode(str_replace(',', '', slt_opt('address')));
+}
 
 /* ---------- Links between theme pages ---------- */
 function slt_link($key) {

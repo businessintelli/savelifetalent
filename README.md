@@ -11,9 +11,9 @@ AI-assisted healthcare staffing site for **savelifetalent.com**. Plain HTML/CSS/
 | `CNAME`, `robots.txt`, `sitemap.xml` | Domain + SEO files |
 | `_source/` | Editable source: page content (`pages/`), header/footer (`partials/`), contact details (`site.config.json`) and the WordPress theme files (`wp/`) |
 
-## Before launch — fill in your details
+## Changing your details
 
-Edit `_source/site.config.json` (phone, address, city, hours, form email), then rebuild:
+Phone, email, address, job location and social links live in `_source/site.config.json`. Edit it, then rebuild:
 
 ```bash
 cd _source
