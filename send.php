@@ -17,6 +17,9 @@ $cfg = [
     'thanks_url' => 'https://savelifetalent.com/thank-you.html',          // used only when the browser has JavaScript off
     'max_mb'     => 10,                        // largest resume accepted
     'per_10min'  => 6,                         // submissions allowed per visitor per 10 minutes
+    // Cloudflare Turnstile secret key (set it in send-config.php). Empty = Turnstile check off.
+    'turnstile_secret' => '',
+    'turnstile_verify_url' => 'https://challenges.cloudflare.com/turnstile/v0/siteverify',
     // Leave host empty to send through the server's own mail. Fill in to send through your mailbox.
     'smtp' => ['host' => '', 'port' => 587, 'secure' => 'tls', 'user' => '', 'pass' => ''],
 ];
@@ -88,6 +91,31 @@ if (!ctype_digit($t) || !hash_equals(hash_hmac('sha256', $t, slt_data()['secret'
 $age = time() - (int) $t;
 if ($age < 3) reply(400, ['ok' => false, 'error' => 'That was very fast. Please wait a moment and send again.'], $cfg);
 if ($age > 6 * 3600) reply(400, ['ok' => false, 'error' => 'This page has expired. Refresh the page and try again.'], $cfg);
+
+/* ---------- Cloudflare Turnstile (real bot check) ---------- */
+if ($cfg['turnstile_secret'] !== '') {
+    $cf = $p('cf-turnstile-response');
+    if ($cf === '') reply(400, ['ok' => false, 'error' => 'Please complete the “Verify you are human” check.'], $cfg);
+    $post = http_build_query(['secret' => $cfg['turnstile_secret'], 'response' => $cf, 'remoteip' => $_SERVER['REMOTE_ADDR'] ?? '']);
+    $raw = false;
+    if (function_exists('curl_init')) {
+        $ch = curl_init($cfg['turnstile_verify_url']);
+        curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => $post, CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 10]);
+        $raw = curl_exec($ch);
+        curl_close($ch);
+    } else {
+        $raw = @file_get_contents($cfg['turnstile_verify_url'], false, stream_context_create(['http' => [
+            'method' => 'POST', 'header' => "Content-Type: application/x-www-form-urlencoded\r\n", 'content' => $post, 'timeout' => 10]]));
+    }
+    $ans = is_string($raw) ? json_decode($raw, true) : null;
+    if (is_array($ans)) {
+        if (empty($ans['success'])) reply(400, ['ok' => false, 'error' => 'The human check didn’t pass. Please try it again.'], $cfg);
+    } else {
+        // Cloudflare unreachable from this server: fall back to the other checks, and note it.
+        $sd = slt_store_dir();
+        if ($sd !== '') @file_put_contents($sd . '/mail-errors.log', date('c') . " Turnstile verify unreachable\n", FILE_APPEND | LOCK_EX);
+    }
+}
 
 $store = slt_store_dir();
 // Rate limit per visitor.

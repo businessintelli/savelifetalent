@@ -146,13 +146,47 @@
       b.disabled = sending || !box.checked;
       form.classList.toggle('is-sending', sending);
     }
+    /* Cloudflare Turnstile replaces the checkbox when a site key is set */
+    var widgets = [];
+    function resetHuman(form) {
+      var box = $('input[name=human]', form); box.checked = false;
+      if (window.turnstile && form._ts !== undefined) window.turnstile.reset(form._ts);
+      setBtn(form, false);
+    }
+    if (SLT.turnstileKey) {
+      sendForms.forEach(function (form) {
+        var row = $('.human-row', form), slot = document.createElement('div');
+        slot.className = 'ts-box'; row.insertBefore(slot, row.firstChild);
+        $('label.human', form).hidden = true;
+        $('small', row).textContent = 'Complete the check to turn on the Send button.';
+        widgets.push([form, slot]);
+      });
+      window.sltTurnstileReady = function () {
+        widgets.forEach(function (w) {
+          var form = w[0], box = $('input[name=human]', form);
+          form._ts = window.turnstile.render(w[1], {
+            sitekey: SLT.turnstileKey, action: form.getAttribute('data-kind'), theme: 'light',
+            callback: function () { box.checked = true; msg(form, ''); setBtn(form, false); },
+            'expired-callback': function () { box.checked = false; setBtn(form, false); },
+            'error-callback': function () { box.checked = false; setBtn(form, false); }
+          });
+        });
+      };
+      var ts = document.createElement('script');
+      ts.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=sltTurnstileReady';
+      ts.async = true; ts.defer = true;
+      ts.onerror = function () { // Cloudflare blocked: fall back to the checkbox
+        widgets.forEach(function (w) { w[1].remove(); $('label.human', w[0]).hidden = false; });
+      };
+      document.head.appendChild(ts);
+    }
     sendForms.forEach(function (form) {
       var box = $('input[name=human]', form);
       box.addEventListener('change', function () { msg(form, ''); setBtn(form, false); });
       form.addEventListener('submit', function (e) {
         e.preventDefault();
         msg(form, '');
-        if (!box.checked) { msg(form, 'Please tick “I’m not a robot” first.'); return; }
+        if (!box.checked) { msg(form, form._ts !== undefined ? 'Please complete the “Verify you are human” check first.' : 'Please tick “I’m not a robot” first.'); return; }
         if (!form.checkValidity()) { form.reportValidity(); return; }
         var file = form.querySelector('input[type=file]');
         if (file && file.files[0] && file.files[0].size > 10 * 1048576) { msg(form, 'The resume is too large. Please keep it under 10 MB.'); return; }
@@ -178,7 +212,7 @@
               done(form);
             });
         }).catch(function (err) {
-          setBtn(form, false);
+          resetHuman(form); // a Turnstile pass can only be used once
           var t = err && err.message && err.message.length < 160 ? err.message : '';
           msg(form, (t || 'We couldn’t send that.') + ' If it keeps happening, call ' + SLT.phone + ' or email ' + SLT.email + '.');
         });
@@ -192,7 +226,7 @@
         ? 'Your staffing request is with our team. We’ll confirm availability shortly. For an urgent shift, call ' + SLT.phone + '.'
         : 'Your application is with our recruiters. A specialty recruiter will contact you within one business day.';
       form.reset();
-      setBtn(form, false);
+      resetHuman(form);
       $('#p-facility').hidden = true; $('#p-clinician').hidden = true;
       $$('.tabs').forEach(function (t) { t.hidden = true; });
       sentBox.hidden = false; sentBox.setAttribute('data-kind', kind);

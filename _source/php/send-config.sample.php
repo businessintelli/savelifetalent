@@ -13,6 +13,9 @@ return [
     //   Microsoft 365:  host smtp.office365.com, port 587, secure tls
     //   Google Workspace: host smtp.gmail.com, port 587, secure tls (use an App Password)
     //   Plesk mailbox:  host mail.savelifetalent.com, port 587, secure tls
+    // Cloudflare Turnstile secret key (Cloudflare dashboard -> Turnstile -> your widget).
+    'turnstile_secret' => '',
+
     // When you use SMTP, set 'from' above to the same mailbox as 'user' (most providers require it).
     'smtp' => [
         'host'   => '',
