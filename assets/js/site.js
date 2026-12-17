@@ -109,7 +109,12 @@
       $('#p-facility').hidden = k !== 'facility'; $('#p-clinician').hidden = k !== 'clinician';
     };
     tabs.forEach(function (t) { t.addEventListener('click', function () { show(t.getAttribute('data-t')); }); });
-    if (location.hash === '#apply') show('clinician');
+    // "I'm looking for work" is the default; links ending in #staff open the staffing form.
+    show(location.hash === '#staff' ? 'facility' : 'clinician');
+    window.addEventListener('hashchange', function () {
+      if (location.hash === '#staff') show('facility');
+      else if (location.hash === '#apply') show('clinician');
+    });
     var role = new URLSearchParams(location.search).get('role');
     if (role && $('#c-spec')) { show('clinician'); $('#c-spec').value = role; }
     /* Write-assist: turns quick picks into a clear shift request */
@@ -127,9 +132,9 @@
     var logEl = $('.assist-log', panel), input = $('input', panel);
     var tel = SLT.phoneTel ? '<a href="tel:' + SLT.phoneTel + '">' + esc(SLT.phone) + '</a>' : 'our 24/7 staffing desk';
     var KB = [
-      { k: ['urgent', 'tonight', 'today', 'asap', 'call off', 'call-off', 'short', 'emergency', 'now'], a: 'For a shift in the next 24 hours, call ' + tel + ' — the desk is staffed 24/7 and can confirm clinicians by phone. You can also <a href="' + L.contact + '">send a staffing request</a>.' },
-      { k: ['request', 'need staff', 'hire', 'facility', 'hospital', 'coverage', 'fill'], a: 'Facilities can <a href="' + L.contact + '">request staff online</a> with the role, unit, shift and start date. An account manager confirms availability and sends profiles for your approval. More on <a href="' + L.facilities + '">how we work with facilities</a>.' },
-      { k: ['rate', 'cost', 'price', 'bill', 'pricing', 'fee'], a: 'Bill rates depend on role, shift, location and assignment length. We quote transparently, with no long-term commitment. <a href="' + L.contact + '">Request a quote</a>.' },
+      { k: ['urgent', 'tonight', 'today', 'asap', 'call off', 'call-off', 'short', 'emergency', 'now'], a: 'For a shift in the next 24 hours, call ' + tel + ' — the desk is staffed 24/7 and can confirm clinicians by phone. You can also <a href="' + L.contact + '#staff">send a staffing request</a>.' },
+      { k: ['request', 'need staff', 'hire', 'facility', 'hospital', 'coverage', 'fill'], a: 'Facilities can <a href="' + L.contact + '#staff">request staff online</a> with the role, unit, shift and start date. An account manager confirms availability and sends profiles for your approval. More on <a href="' + L.facilities + '">how we work with facilities</a>.' },
+      { k: ['rate', 'cost', 'price', 'bill', 'pricing', 'fee'], a: 'Bill rates depend on role, shift, location and assignment length. We quote transparently, with no long-term commitment. <a href="' + L.contact + '#staff">Request a quote</a>.' },
       { k: ['job', 'work', 'apply', 'position', 'opening', 'career', 'resume'], a: 'You can <a href="' + L.jobs + '">search open roles</a> in plain language — try "night ICU per diem". Or <a href="' + L.contact + '#apply">send your resume</a> and a specialty recruiter follows up within one business day.' },
       { k: ['pay', 'salary', 'weekly', 'benefit', 'bonus', 'referral', 'paid'], a: 'Clinicians are paid weekly as W-2 employees. Pay depends on specialty, shift and location; each listing shows the rate, and your recruiter can walk you through benefits and the referral bonus. See <a href="' + L.clinicians + '">working with us</a>.' },
       { k: ['travel', 'housing', 'stipend', 'assignment', '13 week', '13-week'], a: 'Travel and local contracts typically run 8 to 26 weeks. Your recruiter covers housing options, stipends and extensions. <a href="' + L.jobs + '?q=travel">See travel roles</a>.' },

@@ -10,11 +10,11 @@
   <div class="wrap cols cols-contact">
     <div>
       <div class="tabs" role="group" aria-label="Choose a form">
-        <button class="tab" data-t="facility" aria-pressed="true">I need staff</button>
-        <button class="tab" data-t="clinician" aria-pressed="false">I'm looking for work</button>
+        <button class="tab" data-t="clinician" aria-pressed="true">I'm looking for work</button>
+        <button class="tab" data-t="facility" aria-pressed="false">I need staff</button>
       </div>
 
-      <div id="p-facility">
+      <div id="p-facility" hidden>
         <form action="https://formsubmit.co/{{form_email}}" method="POST" class="form-grid">
           <input type="hidden" name="_subject" value="New staffing request — savelifetalent.com">
           <input type="hidden" name="_template" value="table">
@@ -37,7 +37,7 @@
         </form>
       </div>
 
-      <div id="p-clinician" hidden>
+      <div id="p-clinician">
         <form action="https://formsubmit.co/{{form_email}}" method="POST" enctype="multipart/form-data" class="form-grid">
           <input type="hidden" name="_subject" value="New clinician application — savelifetalent.com">
           <input type="hidden" name="_template" value="table">
